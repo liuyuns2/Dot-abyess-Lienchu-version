@@ -1,7 +1,7 @@
 {
-  "names": "7153e44fff49944f27904698e3d3ad82",
-  "ui_texts": "c50da64ca0d4de092297789e70b6a156",
-  "static": "a12eb6dd1a558c422d4d349edbdc6419",
+  "names": "61678a5953291251544522dc546fd63e",
+  "ui_texts": "c3282186e77c0432fd842c7a9b8aa59d",
+  "static": "1b4e5f5dd1a57d41603a103ac8845ba4",
   "add_on": {
     "equipment_combos": "f996049ee0e79bb2d1d5286465448bf7",
     "ui_misc": "f4d16822717d809248ef9fe6f264706b"
@@ -18,10 +18,10 @@
     "system": "99914b932bd37a50b983c5e7c90ae93b",
     "ui_misc": "99914b932bd37a50b983c5e7c90ae93b"
   },
-  "novels_evs_all": "e12227a6276733cc853cb984a38ecfc0",
-  "novels_hmn_all": "0fb7d91595aaa97338e94f87f14caed4",
-  "novels_hmr_all": "2e40be64d81e37ac5007912594b4e67f",
-  "novels_mas_all": "f4c344f390d2f296aa74e942b608fd4a",
-  "novels_men_all": "6d526b3bdd40065085f5fce1ea3e5a86",
-  "hash": "c83c5eeee1582c3b511ad4cdede505f4"
+  "novels_evs_all": "b723a8a272642aedf3a5d626ae7d9af0",
+  "novels_hmn_all": "b1962ee4cb95bc098d517bfa4cd4a4f0",
+  "novels_hmr_all": "bff997c194357226737856f7a833d28f",
+  "novels_mas_all": "f732d35553e700a0ef7ebb2f106f152f",
+  "novels_men_all": "79ee8073be85a72eeeda6617438d4867",
+  "hash": "870f13d502d3012e2360ebfbc6ce3114"
 }
