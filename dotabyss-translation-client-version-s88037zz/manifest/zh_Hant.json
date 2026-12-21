@@ -1,7 +1,7 @@
 {
   "names": "841709f9d648a2f18786b493e37daf17",
   "ui_texts": "dfa7f149edc9df738641e9ec4405ce72",
-  "static": "fb678269347c3f9e0f39260f1eda3a3c",
+  "static": "85cf536daeabf4e47d7a8cf5a06292ed",
   "add_on": {
     "equipment_combos": "f996049ee0e79bb2d1d5286465448bf7",
     "ui_misc": "f4d16822717d809248ef9fe6f264706b"
@@ -19,9 +19,9 @@
     "ui_misc": "99914b932bd37a50b983c5e7c90ae93b"
   },
   "novels_evs_all": "d6344521d3a2f06369ed80967fff861b",
-  "novels_hmn_all": "1958cf15762d035b5a0b973235ecd222",
+  "novels_hmn_all": "0b14487c2c04b65ee3cf01035ede2617",
   "novels_hmr_all": "bff997c194357226737856f7a833d28f",
   "novels_mas_all": "368f3f0d4f7bbc88602de4f73f4aeb0a",
   "novels_men_all": "79ee8073be85a72eeeda6617438d4867",
-  "hash": "500b1a0bdd207297eb53e1fcf986f3e6"
+  "hash": "3d9791eab88764924071375e17a7f816"
 }
