@@ -1,7 +1,7 @@
 {
   "names": "841709f9d648a2f18786b493e37daf17",
-  "ui_texts": "dfa7f149edc9df738641e9ec4405ce72",
-  "static": "85cf536daeabf4e47d7a8cf5a06292ed",
+  "ui_texts": "9fc16dda26a63fdd2a2f34c7f9cad3c7",
+  "static": "35dbe1d23ee23bb1b8be5dfa34e26ec1",
   "add_on": {
     "equipment_combos": "f996049ee0e79bb2d1d5286465448bf7",
     "ui_misc": "f4d16822717d809248ef9fe6f264706b"
@@ -23,5 +23,5 @@
   "novels_hmr_all": "ef05d6f1bfba3fdc5adb5438a242e3cb",
   "novels_mas_all": "368f3f0d4f7bbc88602de4f73f4aeb0a",
   "novels_men_all": "79ee8073be85a72eeeda6617438d4867",
-  "hash": "ea64f2151aa624ba4f295fb19c2cbfdb"
+  "hash": "ea1260ce936d9f20052732689a8eede6"
 }
