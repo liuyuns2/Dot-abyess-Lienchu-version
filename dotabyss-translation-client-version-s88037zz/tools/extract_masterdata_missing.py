@@ -34,6 +34,16 @@ DEFAULT_EXCLUDED_FIELDS = {
 
 
 HAS_JAPANESE = re.compile(r"[ぁ-んァ-ヶ一-龥]")
+PLACEHOLDER = re.compile(r"\\\{(?:\d+|\\\[VALUE\\\])\\\}")
+
+
+def compile_templates(global_keys: dict[str, str]) -> list[re.Pattern[str]]:
+    """`{0}` / `{[VALUE]}` 鍵在執行期會套數字比對，這些字串不算漏翻。"""
+    return [
+        re.compile("^" + PLACEHOLDER.sub(".+?", re.escape(key)) + "$")
+        for key in global_keys
+        if "{0}" in key or "{[VALUE]}" in key
+    ]
 
 
 def load_json(path: Path) -> Any:
@@ -156,6 +166,15 @@ def main() -> None:
     same_text_other_field: dict[tuple[str, str], set[str]] = defaultdict(set)
     scanned = Counter()
     invalid: list[str] = []
+    headerless: list[str] = []
+    templates = compile_templates(global_keys)
+
+    def untranslated(value: str) -> bool:
+        return (
+            bool(HAS_JAPANESE.search(value))
+            and value not in global_keys
+            and not any(t.match(value) for t in templates)
+        )
 
     for path in sorted(master_data.glob("*.json")):
         try:
@@ -169,9 +188,17 @@ def main() -> None:
         if table in excluded_tables:
             continue
         if rows and not isinstance(rows[0], dict):
-            # 官方 MasterData.json 有些表只存值沒欄位名；直接略過會整張表漏翻（2026-10 踩到）。
-            # 先用 watch/split_masterdata.py 拆表，它會套鏡像的欄位名。
-            invalid.append(f"{path.name}: 列沒有欄位名稱，整張表無法比對")
+            # 官方 MasterData.json 有些表只存值沒欄位名（watch/split_masterdata.py 套鏡像欄位名，
+            # 鏡像也沒有的新表就套不上）。以前整張跳過只留一行警告，2026-12-21 新表
+            # m_nether_code_level_effects 177 句因此漏翻。改成逐欄掃，欄位記成 [欄號]，
+            # 進「未知欄位」：這種表 static 定址不到，要翻的補進 ui_texts。
+            headerless.append(table)
+            for row in rows:
+                if not isinstance(row, list):
+                    continue
+                for column, value in enumerate(row):
+                    if isinstance(value, str) and value and untranslated(value):
+                        unknown_fields[(table, f"[{column}]")].add(value)
             continue
         for index, row in enumerate(rows):
             if not isinstance(row, dict):
@@ -182,7 +209,7 @@ def main() -> None:
                 if (table, str(field)) in excluded_fields:
                     continue
                 if (table, str(field)) not in known_fields:
-                    if HAS_JAPANESE.search(value) and value not in global_keys:
+                    if untranslated(value):
                         unknown_fields[(table, str(field))].add(value)
                     continue
                 scanned["strings"] += 1
@@ -255,6 +282,7 @@ def main() -> None:
         f"- 刻意排除資料表：{', '.join(f'`{name}`' for name in sorted(excluded_tables)) or '無'}",
         f"- 刻意排除欄位：{', '.join(f'`{t}/{f}`' for t, f in sorted(excluded_fields)) or '無'}",
         f"- 未知欄位待確認：{unknown_total} 筆（見 `未知欄位_待確認.json`）",
+        f"- 無欄位名稱的表（已逐欄掃描）：{len(headerless)} 張",
         "",
         "## 各資料表缺少次數",
         "",
@@ -270,6 +298,8 @@ def main() -> None:
             "這些 `(表, 欄位)` 在現有翻譯裡從未出現過，所以不會進待翻譯。",
             "清單只收「含日文且全庫沒譯過」的字串。確認要翻的話，",
             "先在 `static/zh_Hant.json` 該表該欄位手動補一條，之後本工具就會自動追蹤。",
+            "欄位寫成 `[N]` 的是沒有欄位名稱的表（N＝第幾欄），static 定址不到，",
+            "要翻的補進 `ui_texts`（執行期查表）。",
             "",
             "| 表/欄位 | 未譯字串 |",
             "|---|---:|",
@@ -278,6 +308,8 @@ def main() -> None:
             f"| `{key}` | {len(values)} |"
             for key, values in sorted(unknown_serializable.items(), key=lambda kv: -len(kv[1]))
         )
+    if headerless:
+        lines += ["", "## 無欄位名稱的表（已逐欄掃描）", ""] + [f"- `{name}`" for name in headerless]
     if invalid:
         lines += ["", "## 無法解析的檔案", ""] + [f"- {item}" for item in invalid]
     lines += [
@@ -302,8 +334,14 @@ def main() -> None:
         "occurrences": len(occurrences),
         "same_text_other_field": same_text_total,
         "unknown_field_strings": unknown_total,
+        "headerless_tables": len(headerless),
         "invalid_files": len(invalid),
     }, ensure_ascii=False))
+    if unknown_total:
+        print(
+            f"注意：{unknown_total} 筆未知欄位字串沒進待翻譯（見 未知欄位_待確認.json），每次都要看",
+            file=sys.stderr,
+        )
     if invalid:
         print(f"警告：{len(invalid)} 個檔案沒比對到（見 比對報告.md「無法解析的檔案」）", file=sys.stderr)
 
