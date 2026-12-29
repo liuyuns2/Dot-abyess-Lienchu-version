@@ -353,6 +353,10 @@ AbyssMod.cfg 的 CDN 直接填 cdn.jsdelivr.net/gh/...
 （推上去 26 分鐘後實機仍是日文，庫裡譯文與 manifest 都是對的）。
 怎麼從 log 判讀玩家實際拿到哪一版，見第 6 節。
 
+**另一種失敗：抓不到（429）。** jsDelivr 會限流，log 會出現 `TooManyRequests`，被擋的分類當次啟動不會更新。
+2.1.0_fix 每次啟動都把 `add-on`／`other` 全部重抓，所以容易觸發；**AbyssMod v2.1.1 起已修**（沒變動就不抓），
+玩家回報 429 先請他更新 mod。只影響 Windows，Android 沒有這條路。
+
 **處理順序**：
 
 1. `python tools/verify_cdn.py --purge` —— 驗 raw 與 jsDelivr，順手清快取。

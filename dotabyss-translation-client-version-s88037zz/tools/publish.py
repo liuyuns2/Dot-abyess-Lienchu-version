@@ -113,7 +113,7 @@ def main() -> int:
     git("commit", "-q", "-m", msg)
     git("push", "-q")
     print("\n已推送：" + git("log", "--oneline", "-1").decode().strip())
-    print("\n── verify_cdn.py --purge（還有 ✗ 就 1～2 小時後再跑，全部 ✓ 才算完成）")
+    print("\n── verify_cdn.py --purge（還有 ✗ 就 0.5～2 小時後再跑，全部 ✓ 才算完成）")
     subprocess.run([sys.executable, str(ROOT / "tools" / "verify_cdn.py"), "--purge"], cwd=ROOT)
     return 0
 

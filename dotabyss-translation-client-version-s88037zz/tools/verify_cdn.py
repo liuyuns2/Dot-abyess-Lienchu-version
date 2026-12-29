@@ -6,9 +6,9 @@
 `update_manifest.py` 只保證 **repo 內部** 一致（manifest 的 md5 對得上檔案）。
 但玩家拿到的不是 repo，是 **CDN**：
 
-    AbyssMod.cfg 的 CDN 設 raw.githubusercontent.com
-      → AbyssCdnRouter.dll 會把網址改寫成 cdn.jsdelivr.net/gh/...
-        → jsDelivr 對「分支 ref」有快取（s-maxage=43200，最長 12 小時）
+    AbyssMod.cfg 的 CDN 直接填 cdn.jsdelivr.net/gh/...
+      （raw.githubusercontent.com 那行是被註解掉的預設值，AbyssCdnRouter.dll 沒有參與）
+      → jsDelivr 對「分支 ref」有快取（s-maxage=43200，最長 12 小時）
 
 所以 push 完、manifest 全綠，玩家還是可能拿到**幾個 commit 前**的檔案。
 兩種後果嚴重程度差很多：
@@ -38,6 +38,12 @@
 
 **push 之後一定要跑一次**（見 HANDOVER.md 第 3、4 節）。
 
+## raw 不一致時
+
+玩家走的是 jsDelivr，raw 只用來診斷，所以 raw 有問題**不會跳過 purge**，
+結束碼也只看 jsDelivr。raw 不一致有三種成因，工具會分開說：
+抓不到（連線中斷，已重試）、還沒推上去、已推上去但 raw 自己的快取還沒過期（剛 push 的常態）。
+
 ## 清了還是舊的？
 
 jsDelivr 的 purge 只清 Fastly/Cloudflare 邊緣，**清不掉它自己那層「分支 → commit」
@@ -55,7 +61,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -74,6 +82,8 @@ SILENT_ON_STALE = {"static"}
 FAST_KEYS = {"manifest", "names", "ui_texts", "static"}
 
 TIMEOUT = 180
+ATTEMPTS = 3  # 大檔（novels_hmr_all 6 MB）偶爾會被中斷連線
+RETRY_WAIT = 3
 UA = {"User-Agent": "verify_cdn.py (+dotabyss localization)"}
 
 
@@ -133,6 +143,21 @@ def fetch(url: str) -> tuple[bytes, dict]:
         return resp.read(), dict(resp.headers)
 
 
+def fetch_retry(url: str) -> tuple[bytes, dict]:
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            return fetch(url)
+        except urllib.error.HTTPError as exc:
+            # 404 之類重試也沒用；429 與 5xx 才值得等
+            if attempt == ATTEMPTS or (exc.code != 429 and exc.code < 500):
+                raise
+        except Exception:  # noqa: BLE001 — 連線中斷、逾時、讀到一半斷線
+            if attempt == ATTEMPTS:
+                raise
+        time.sleep(RETRY_WAIT * attempt)
+    raise AssertionError("unreachable")
+
+
 def purge(repo: str, branch: str, folder: str, rel: str) -> str:
     url = f"https://purge.jsdelivr.net/gh/{repo}@{branch}/{folder}/{rel}"
     try:
@@ -151,7 +176,7 @@ def probe(repo: str, branch: str, folder: str, rel: str, expected: str) -> dict:
     }
     for label, url in sources.items():
         try:
-            body, headers = fetch(url)
+            body, headers = fetch_retry(url)
             result[label] = {
                 "md5": md5_bytes(body),
                 "ok": md5_bytes(body) == expected,
@@ -181,6 +206,43 @@ def head_sha(repo: str, branch: str) -> str | None:
         return json.loads(body.decode("utf-8"))["sha"]
     except Exception:  # noqa: BLE001
         return None
+
+
+def git(*args: str) -> bytes | None:
+    try:
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def is_pushed(repo: str, branch: str, rel: str, expected: str) -> bool | None:
+    """遠端分支最新 commit 裡的檔案是否就是期望內容。查不出來回 None。"""
+    out = git("ls-remote", f"https://github.com/{repo}.git", f"refs/heads/{branch}")
+    if not out:
+        return None
+    sha = out.split()[0].decode()
+    if git("cat-file", "-e", sha) is None:
+        return None  # 遠端有本機沒抓過的 commit
+    blob = git("show", f"{sha}:./{rel}")
+    return blob is not None and md5_bytes(blob) == expected
+
+
+def explain_raw(rows: list, repo: str, branch: str) -> None:
+    """說明 raw 不一致的成因；只是診斷，不影響後續 purge。"""
+    failed = [r for r in rows if r[3]["raw"].get("error")]
+    differ = [r for r in rows if not r[3]["raw"]["ok"] and not r[3]["raw"].get("error")]
+    if failed:
+        print(f"\n⚠ raw 有 {len(failed)} 個檔案抓不到（重試後放棄），不代表沒推上去：{'、'.join(r[0] for r in failed)}")
+    groups: dict = {True: [], False: [], None: []}
+    for name, rel, expected, _ in differ:
+        groups[is_pushed(repo, branch, rel, expected)].append(name)
+    if groups[True]:
+        print(f"\n⚠ 已推上去，只是 raw 自己的快取還沒過期（剛 push 的常態）：{'、'.join(groups[True])}")
+    if groups[False]:
+        print(f"\n✗ 沒推上去（或推到別的分支）：{'、'.join(groups[False])}")
+        print(f"  → git status / git log origin/{branch} -1，確認 commit 真的 push 了。")
+    if groups[None]:
+        print(f"\n⚠ raw 內容不符，查不出有沒有推上去（先 git fetch 再看）：{'、'.join(groups[None])}")
 
 
 def main() -> int:
@@ -247,17 +309,16 @@ def main() -> int:
 
     show(rows)
 
-    raw_bad = [r for r in rows if not r[3]["raw"]["ok"]]
-    if raw_bad:
-        print("\n✗ raw.githubusercontent 就已經不對——表示東西沒推上去（或推到別的分支）。")
-        print("  → git status / git log origin/%s -1，確認 commit 真的 push 了。" % branch)
-        return 1
+    raw_ok = all(r[3]["raw"]["ok"] for r in rows)
+    if not raw_ok:
+        explain_raw(rows, repo, branch)
 
     if not stale_js:
-        print("\n✓ raw 與 jsDelivr 都等於 repo 現況，玩家重開遊戲就會拿到正確翻譯。")
+        who = "raw 與 jsDelivr 都" if raw_ok else "jsDelivr（玩家實際下載的來源）"
+        print(f"\n✓ {who}等於 repo 現況，玩家重開遊戲就會拿到正確翻譯。")
         return 0
 
-    print(f"\n✗ jsDelivr 有 {len(stale_js)} 個檔案陳舊。")
+    print(f"\n✗ jsDelivr 有 {len(stale_js)} 個檔案陳舊或抓不到。")
     if not do_purge:
         print("  → 加 --purge 清快取後重驗。")
         return 1
@@ -278,8 +339,14 @@ def main() -> int:
         print("\n✓ 清完已一致。")
         return 0
 
+    unreachable = [r[0] for r in still if r[3]["jsdelivr"].get("error")]
+    if len(unreachable) == len(still):
+        print(f"\n✗ jsDelivr 抓不到 {len(still)} 個檔案（重試後放棄）：{'、'.join(unreachable)}")
+        print("  這是連線或限流問題，不是陳舊，稍後再跑一次。")
+        return 1
+
     # purge 清不掉 jsDelivr 自己那層「分支 → commit」解析快取
-    print(f"\n✗ 清完仍有 {len(still)} 個陳舊：{'、'.join(r[0] for r in still)}")
+    print(f"\n✗ 清完仍有 {len(still)} 個陳舊或抓不到：{'、'.join(r[0] for r in still)}")
     print("  這是 jsDelivr 的分支 ref 解析快取，purge 清不到，最長 12 小時自己過期。")
     sha = head_sha(repo, branch)
     if sha:
