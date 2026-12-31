@@ -268,6 +268,12 @@ Invoke-Python @(
     "--novels", $novelsAll,
     "--output", $pendingDir
 )
+Invoke-Python @(
+    (Join-Path $filesDir "ExportPendingWithNames.py"),
+    "--raw", (Join-Path $outputDir "novel_text_raw"),
+    "--pending", $pendingDir,
+    "--output", (Join-Path $outputDir "pending_novels_with_name")
+)
 # --repo 為必要參數：有 -X- 就以它為基準並排除本 repo 兩處；
 # 沒有 -X- 時改以本 repo novels 為基準，只排除 novels_untranslated_only
 $newFolderArgs = @(
@@ -323,6 +329,7 @@ Write-Host "Pending folders / empty entries : $($pendingIndex.folders) / $($pend
 Write-Host "Entirely new folders            : $($newIndex.missing_after_exclude)"
 Write-Host ""
 Write-Host "待處理：$pendingDir" -ForegroundColor Yellow
+Write-Host "對照說話者：$(Join-Path $outputDir 'pending_novels_with_name')"
 Write-Host "全新資料夾：$newFoldersDir"
 Write-Host "空值報告：$(Join-Path $reportDir 'empty_translations.html')"
 Write-Host "L2D 差異：$l2dReport"

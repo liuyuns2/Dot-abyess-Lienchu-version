@@ -120,6 +120,7 @@ Set-Location "<這個資料夾>\tools"
 | 項目 | 意義 |
 |---|---|
 | `pending_novels\` | **要翻的東西**（只補空 value，別動日文 key） |
+| `pending_novels_with_name\` | 對照用：每句的說話者（`name`／`jp`／`zh`），照劇情順序；譯文仍填在 `pending_novels` |
 | `new_folders_only\` | 全新劇情資料夾 |
 | `empty_translations\*.html` | 空值報告，可視化 |
 | `l2d_changes.txt` | 相對上一版新增／移除的 L2D |
